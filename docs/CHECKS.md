@@ -35,6 +35,7 @@ committed is not a result.
 | When | What runs | Where it is set |
 | - | - | - |
 | After every edit or new file an agent makes in Claude Code | syntax, tests | `.claude/settings.json`: a `PostToolUse` hook on `Edit\|Write` running `node scripts/check.mjs --hook`, timeout 30 s |
+| Each time an agent in Claude Code is about to end its turn | the reply check | `.claude/settings.json`: a `Stop` hook running `node scripts/reply-guard.mjs`, timeout 10 s |
 | On every push and every pull request | syntax, tests, screenshots | `.github/workflows/checks.yml` ("Checks") |
 | By hand | any of them | `npm run check`, `npm test`, `npm run screenshots` |
 
@@ -76,3 +77,18 @@ On the rented Linux machine (`agent-machine-dan`, Node 24.21.0), 2 Oct
 
 A failing check is shown only on the pull request and in the agent's own
 session. Nothing else: no notification, email, badge or summary.
+
+## The reply check
+
+`scripts/reply-guard.mjs` reads the last text a Claude Code session is about to leave on screen and refuses
+the turn end, so the agent must rewrite it, when that text runs past 15 lines before "Needed from you", says
+it worked and lower down that a check failed, is only a "still running" status line, promises later work
+with no session set up to do it, or gives words for Dan to type outside a fenced block, or is a status reply whose first line does not say "Done" or "Not done". It fails open,
+refuses at most twice per turn, and logs one `ok`, `BLOCK <check>` or `VALVE` line per turn end in
+`~/.claude/state/reply-guard.log`. Its tests run in `npm test` (`test/reply-guard.test.js`).
+
+Every app made from the kit copies `scripts/reply-guard.mjs`, `scripts/reply-guard.test.mjs`,
+`test/reply-guard.test.js` and the `Stop` entry in `.claude/settings.json`. The source is
+isleofdan/claude-config, `hooks/reply-guard/`; a change is made there and copied here, never edited here.
+Added 29 Nov 2026 after a range-day session sent Dan eight bare status lines and a close-out that said
+"it's live" above "The independent check did not pass".
